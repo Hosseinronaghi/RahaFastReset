@@ -1,0 +1,75 @@
+name: Signed APK smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'distribution/**'
+      - '.github/workflows/smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 35]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare SDK
+        run: bash tools/ci-sdk.sh
+      - name: Install an isolated Android image
+        run: |
+          set -eu
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-${{ matrix.api }};default;x86_64'
+          "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" emulator "$image"
+          echo no | "$tools/avdmanager" create avd --force -n smoketest --package "$image"
+      - name: Verify signature, install, launch and reinstall without enrolling
+        run: |
+          set -euo pipefail
+          cd distribution
+          apk=RahaFastReset-1.1.0.apk
+          sha256sum -c "$apk.sha256"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" > cert.txt
+          grep -F "$(cat ../signing-cert.sha256)" cert.txt
+          if [[ -c /dev/kvm && ! -w /dev/kvm ]]; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          adb start-server
+          emulator -avd smoketest -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -camera-back none -camera-front none > emulator.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          timeout 420 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 emulator.log; exit 1; }
+          adb shell wm dismiss-keyguard
+          adb install "$apk"
+          for pass in 1 2; do
+            if [[ $pass == 2 ]]; then adb install -r "$apk"; fi
+            adb shell am start -W -n ir.raha.fastreset/.MainActivity | tee launch-$pass.txt
+            grep -q 'Status: ok' launch-$pass.txt
+            sleep 3
+            adb shell uiautomator dump /sdcard/screen.xml
+            adb exec-out cat /sdcard/screen.xml > view-$pass.xml
+            grep -q 'ir.raha.fastreset:id/status' view-$pass.xml
+            if grep -q 'ir.raha.fastreset:id/one_tap' view-$pass.xml; then exit 1; fi
+            adb exec-out screencap -p > screen-$pass.png
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: smoke-api-${{ matrix.api }}
+          path: |
+            distribution/launch-*.txt
+            distribution/view-*.xml
+            distribution/screen-*.png
+            distribution/emulator.log
