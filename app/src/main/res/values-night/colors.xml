@@ -1,0 +1,12 @@
+<resources>
+    <color name="base">#10171E</color>
+    <color name="surface">#1A252E</color>
+    <color name="ink">#F1F6FA</color>
+    <color name="muted">#C2CFD7</color>
+    <color name="accent">#76DECA</color>
+    <color name="tint">#193F39</color>
+    <color name="danger">#FF9EA1</color>
+    <color name="notice">#39291F</color>
+    <color name="amber">#FFC999</color>
+    <color name="rule">#3A4C57</color>
+</resources>

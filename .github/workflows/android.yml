@@ -1,55 +1,78 @@
-name: Build Raha Fast Reset Unified APK
+name: Android verification
 on:
-  workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
-      - name: Set up Gradle 8.10.2
-        uses: gradle/actions/setup-gradle@v4
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Prepare Android SDK
+        run: bash tools/ci-sdk.sh
+      - name: Verify, test and optimize
+        run: |
+          python3 tools/verify_source.py
+          bash gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
+      - name: Check optimized manifest
+        run: |
+          set -eu
+          android="$ANDROID_HOME/build-tools/36.0.0"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$android/aapt" dump badging "$apk" > badging.txt
+          grep "^package: name='ir.raha.fastreset'" badging.txt
+          if grep -Eq 'application-debuggable|android.permission.INTERNET' badging.txt; then exit 1; fi
+      - name: Test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          gradle-version: '8.10.2'
-      - name: Install standalone Android SDK tools
-        shell: bash
+          name: android-test-results
+          path: |
+            app/build/reports/
+            app/build/test-results/
+            badging.txt
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release 1.1.0]')
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK
+        run: bash tools/ci-sdk.sh
+      - name: Verify the pre-signed single APK
         run: |
           set -euo pipefail
-          SDK_ROOT="$RUNNER_TEMP/android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-          curl --fail --location --retry 3 --silent --show-error \
-            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
-            -o "$RUNNER_TEMP/android-tools.zip"
-          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$SDK_ROOT/cmdline-tools"
-          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
-            'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
-      - name: Validate source
-        run: python3 tools/verify_source.py
-      - name: Build single debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-      - name: Verify and rename APK
+          cd distribution
+          apk=RahaFastReset-1.1.0.apk
+          sha256sum -c "$apk.sha256"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -c -p 4 "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > cert.txt
+          test "$(awk '/Signer #1 certificate SHA-256 digest:/{print $NF}' cert.txt)" = "$(cat ../signing-cert.sha256)"
+          "$tools/aapt" dump badging "$apk" > badging.txt
+          grep "^package: name='ir.raha.fastreset' versionCode='3' versionName='1.1.0'" badging.txt
+          if grep -Eq 'application-debuggable|android.permission.INTERNET' badging.txt; then exit 1; fi
+      - name: Publish verified 1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          mkdir -p release
-          cp app/build/outputs/apk/debug/app-debug.apk release/Raha-Fast-Reset-v1.0.1-debug.apk
-          sha256sum release/*.apk
-      - name: Upload single APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Raha-Fast-Reset-v1.0.1-Debug
-          path: release/Raha-Fast-Reset-v1.0.1-debug.apk
-          if-no-files-found: error
+          gh release create v1.1.0 distribution/RahaFastReset-1.1.0.apk distribution/RahaFastReset-1.1.0.apk.sha256 --target "$GITHUB_SHA" --title "Raha Fast Reset 1.1.0" --notes-file RELEASE.md

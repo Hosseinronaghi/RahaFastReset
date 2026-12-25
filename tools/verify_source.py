@@ -1,30 +1,27 @@
-"""Static project checks. Not a substitute for Android compilation or device testing."""
+"""Check project invariants. The Gradle suite tests behavior separately."""
 from pathlib import Path
-import re
-import xml.etree.ElementTree as ET
-
+import re, xml.etree.ElementTree as ET
 root = Path(__file__).resolve().parents[1]
-xmls = sorted(root.rglob('*.xml'))
-for path in xmls:
+main = root / "app/src/main"
+res = main / "res"
+for path in main.rglob("*.xml"):
     ET.parse(path)
-
 def strings(folder):
-    doc = ET.parse(root / f'app/src/main/res/{folder}/strings.xml')
-    return {node.attrib['name'] for node in doc.getroot() if node.tag == 'string'}
-
-base = strings('values')
-fa = strings('values-fa')
-assert base == fa, f'Mismatched translations: {base ^ fa}'
-code = '\n'.join(path.read_text() for path in root.rglob('*.kt'))
-used = set(re.findall(r'R\.string\.([\w]+)', code))
-assert not (used - base - {'variant_label'}), f'Missing strings: {used - base}'
-manifest = (root / 'app/src/main/AndroidManifest.xml').read_text()
+    doc = ET.parse(res / folder / "strings.xml")
+    result = {e.get("name"): sorted(re.findall(r"%\d+\$[ds]",e.text or "")) for e in doc.getroot()}
+    assert len(result)==len(doc.getroot())
+    return result
+keys=strings("values")
+assert keys == strings("values-fa"), "Missing translation or incompatible placeholder"
+code="\n".join(f.read_text() for f in main.rglob("*.kt"))
+assert set(re.findall(r"R\.string\.(\w+)",code)) <= keys.keys()
+manifest=(main/"AndroidManifest.xml").read_text()
 assert 'android.permission.INTERNET' not in manifest
-assert 'android:allowBackup="false"' in manifest
-assert 'android.permission.BIND_DEVICE_ADMIN' in manifest
-assert 'wipeData(0)' in code and 'wipeDevice(0)' in code
-assert 'one_tap_enabled' in code
-assert 'isDeviceOwnerApp' in code
-assert 'isAdminActive' in code
-assert 'SecurityException' in code
-print(f'PASS: parsed {len(xmls)} XML files, checked localization, reset gates and manifest basics')
+assert 'android:allowBackup="false"' in manifest and 'android.permission.BIND_DEVICE_ADMIN' in manifest
+assert 'android:usesCleartextTraffic="false"' in manifest
+assert "wipeData" not in (main/"java/ir/raha/fastreset/RahaAdminReceiver.kt").read_text()
+assert not re.search(r'putBoolean\("one_tap_enabled"',code)
+assert len(re.findall(r'\.wipe(?:Device|Data)\(',code))==2
+assert re.fullmatch('[a-f0-9]{64}',(root/'signing-cert.sha256').read_text().strip())
+assert not any(p.suffix.lower() in {'.p12','.jks','.keystore','.key','.pfx'} for p in main.rglob('*'))
+print(f"OK: {len(keys)} localized strings and XML, permissions and signing pin")

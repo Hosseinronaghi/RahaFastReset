@@ -4,24 +4,39 @@ plugins {
 }
 android {
     namespace = "ir.raha.fastreset"
-    compileSdk = 35
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
     defaultConfig {
         applicationId = "ir.raha.fastreset"
         minSdk = 21
-        targetSdk = 32
-        versionCode = 2
-        versionName = "1.0.1"
-        resValue("string", "variant_label", "Unified • automatic mode")
+        targetSdk = 33
+        versionCode = 3
+        versionName = "1.1.0"
     }
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            it.maxHeapSize = "384m"
+            it.jvmArgs("-XX:TieredStopAtLevel=1","-XX:+UseSerialGC", "-XX:ActiveProcessorCount=2")
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+        }
+    }
+    lint { abortOnError = true }
 }
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.activity:activity-ktx:1.9.3")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
 }
