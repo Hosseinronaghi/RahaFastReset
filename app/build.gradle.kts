@@ -10,9 +10,10 @@ android {
         applicationId = "ir.raha.fastreset"
         minSdk = 21
         targetSdk = 33
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.2.0"
     }
+    bundle { language { enableSplit = false } }
     buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -29,7 +30,7 @@ android {
         isIncludeAndroidResources = true
         all {
             it.maxHeapSize = "384m"
-            it.jvmArgs("-XX:TieredStopAtLevel=1","-XX:+UseSerialGC", "-XX:ActiveProcessorCount=2")
+            it.jvmArgs("-XX:ReservedCodeCacheSize=128m","-XX:TieredStopAtLevel=1","-XX:+UseSerialGC", "-XX:ActiveProcessorCount=2")
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         }
     }

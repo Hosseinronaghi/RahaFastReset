@@ -25,3 +25,17 @@ assert len(re.findall(r'\.wipe(?:Device|Data)\(',code))==2
 assert re.fullmatch('[a-f0-9]{64}',(root/'signing-cert.sha256').read_text().strip())
 assert not any(p.suffix.lower() in {'.p12','.jks','.keystore','.key','.pfx'} for p in main.rglob('*'))
 print(f"OK: {len(keys)} localized strings and XML, permissions and signing pin")
+# Separate receiver scopes and a strictly user-invoked hardware button alternative.
+assert [e.tag for e in ET.parse(res/'xml/lock_admin.xml').find('uses-policies')] == ['force-lock']
+assert [e.tag for e in ET.parse(res/'xml/device_admin.xml').find('uses-policies')] == ['wipe-data']
+android = '{http://schemas.android.com/apk/res/android}'
+service = ET.parse(res/'xml/power_service.xml').getroot()
+assert service.get(android+'canRetrieveWindowContent') == 'false'
+assert service.get(android+'canPerformGestures','false') == 'false'
+assert service.get(android+'accessibilityEventTypes') is None
+assert 'BIND_ACCESSIBILITY_SERVICE' in manifest and 'GET_ACCOUNTS' not in manifest
+assert 'dispatchGesture' not in code and 'rootInActiveWindow' not in code
+assert 'GLOBAL_ACTION_POWER_DIALOG' in code and code.count('performGlobalAction(')==1
+assert 'removeAccount(' not in code
+assert 'wipe' not in (main/'java/ir/raha/fastreset/DeviceTools.kt').read_text().replace('wipe-data','')
+print('OK: lock and wipe separated, menu service has no content or gesture capabilities')

@@ -1,49 +1,89 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:fillViewport="true" android:background="@color/base">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
-            <ImageView android:layout_width="52dp" android:layout_height="52dp"
-                android:layout_marginEnd="14dp" android:src="@drawable/ic_launcher" android:importantForAccessibility="no"/>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView style="@style/Copy.Title" android:text="@string/app_name" android:textSize="23sp"/>
-                <TextView style="@style/Copy" android:textSize="13sp" android:text="@string/tagline"/>
+    android:fillViewport="true" android:scrollbars="none" android:id="@+id/scroll">
+    <LinearLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal" android:orientation="vertical"
+        android:paddingStart="18dp" android:paddingEnd="18dp" android:paddingTop="12dp" android:paddingBottom="20dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:layout_marginEnd="11dp"
+                android:src="@drawable/ic_launcher" android:importantForAccessibility="no"/>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/Copy.Title" android:text="@string/app_name" android:textSize="18sp" android:textDirection="ltr"/>
+                <TextView style="@style/Copy" android:textSize="12sp" android:id="@+id/status" android:accessibilityLiveRegion="polite"/>
             </LinearLayout>
+            <ImageButton android:id="@+id/options_button" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/app_options" android:src="@drawable/ic_gear"/>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:layout_marginTop="22dp" android:padding="18dp"
-            android:background="@drawable/panel">
-            <TextView style="@style/Copy.Title" android:id="@+id/status" android:accessibilityLiveRegion="polite"/>
-            <TextView style="@style/Copy" android:id="@+id/description" android:layout_marginTop="8dp"/>
-            <Button style="@style/Action" android:id="@+id/primary_button" android:minHeight="56dp"
-                android:textColor="#FFFFFF" android:textStyle="bold" android:layout_marginTop="18dp"
-                android:background="@drawable/normal" android:visibility="gone"/>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:id="@+id/options" android:layout_marginTop="16dp" android:orientation="vertical"
-                android:visibility="gone">
-                <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/rule"/>
-                <Switch style="@style/Copy" android:id="@+id/one_tap" android:saveEnabled="false"
-                    android:textColor="@color/ink" android:minHeight="52dp" android:text="@string/one_tap_label"
-                    android:filterTouchesWhenObscured="true" android:switchPadding="10dp"/>
-                <TextView style="@style/Copy" android:id="@+id/consent_info" android:textSize="13sp"/>
+        <FrameLayout android:id="@+id/orbit" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:background="@drawable/halo" android:padding="11dp" android:layout_gravity="center_horizontal"
+            android:layout_marginTop="20dp" android:layout_marginBottom="14dp">
+            <ir.raha.fastreset.ResetButton android:id="@+id/primary_button" style="@style/Action"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/orb"
+                android:stateListAnimator="@null" android:elevation="5dp" android:textSize="17sp" android:textStyle="bold"
+                android:textColor="#FFFFFF" android:gravity="center" android:drawableTop="@drawable/ic_reset" android:drawablePadding="6dp"/>
+        </FrameLayout>
+        <TextView android:id="@+id/description" style="@style/Copy" android:gravity="center" android:textSize="14sp" android:layout_marginTop="4dp"/>
+        <LinearLayout android:id="@+id/options" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="6dp"
+            android:paddingBottom="6dp" android:background="@drawable/bg_surface" android:orientation="vertical" android:visibility="gone">
+            <Switch android:id="@+id/one_tap" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:text="@string/one_tap_label" android:textColor="@color/ink" android:saveEnabled="false"
+                android:textStyle="bold" android:textSize="15sp" android:filterTouchesWhenObscured="true"/>
+            <TextView android:id="@+id/consent_info" style="@style/Copy" android:textSize="12sp" android:paddingBottom="4dp"/>
+        </LinearLayout>
+        <TextView style="@style/Copy" android:text="@string/actions" android:textStyle="bold" android:layout_marginTop="18dp"
+            android:textSize="13sp" android:layout_marginStart="4dp"/>
+        <LinearLayout android:id="@+id/accounts_button" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="70dp" android:layout_marginTop="9dp" android:gravity="center_vertical" android:background="@drawable/row"
+            android:orientation="horizontal" android:padding="12dp" android:clickable="true" android:focusable="true" android:filterTouchesWhenObscured="true">
+            <ImageView android:layout_width="42dp" android:layout_height="42dp" android:padding="10dp"
+                android:src="@drawable/ic_accounts" android:background="@drawable/bg_warm" android:importantForAccessibility="no"/>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:layout_marginEnd="4dp" android:orientation="vertical">
+                <TextView style="@style/Copy.Title" android:textSize="16sp" android:text="@string/accounts"/>
+                <TextView style="@style/Copy" android:id="@+id/accounts_note" android:textSize="12sp" android:text="@string/accounts_note"/>
             </LinearLayout>
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_next" android:importantForAccessibility="no"/>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:padding="16dp" android:background="@drawable/notice"
-            android:layout_marginTop="16dp">
-            <TextView style="@style/Copy.Title" android:textSize="16sp" android:textColor="@color/amber"
-                android:text="@string/warning_title"/>
-            <TextView style="@style/Copy" android:textSize="14sp" android:textColor="@color/amber"
-                android:layout_marginTop="4dp" android:text="@string/safety_notice"/>
+        <LinearLayout android:id="@+id/power_button" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="70dp" android:layout_marginTop="9dp" android:gravity="center_vertical" android:background="@drawable/row"
+            android:orientation="horizontal" android:padding="12dp" android:clickable="true" android:focusable="true" android:filterTouchesWhenObscured="true">
+            <ImageView android:layout_width="42dp" android:layout_height="42dp" android:padding="10dp"
+                android:src="@drawable/ic_power" android:background="@drawable/bg_slate" android:importantForAccessibility="no"/>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:layout_marginEnd="4dp" android:orientation="vertical">
+                <TextView style="@style/Copy.Title" android:textSize="16sp" android:text="@string/power"/>
+                <TextView style="@style/Copy" android:id="@+id/power_note" android:textSize="12sp" android:text="@string/power_note"/>
+            </LinearLayout>
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_next" android:importantForAccessibility="no"/>
         </LinearLayout>
-        <Button style="@style/Action" android:id="@+id/disable_admin_button" android:visibility="gone"
-            android:text="@string/disable_admin"/>
-        <Button style="@style/Action" android:id="@+id/settings_button" android:layout_marginTop="6dp"
-            android:text="@string/settings"/>
-        <TextView style="@style/Copy" android:textSize="13sp" android:text="@string/settings_info" android:gravity="center"/>
-        <TextView style="@style/Copy" android:id="@+id/build_variant" android:gravity="center"
-            android:layout_marginTop="12dp" android:textSize="12sp"/>
+        <LinearLayout android:id="@+id/restart_button" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="70dp" android:layout_marginTop="9dp" android:gravity="center_vertical" android:background="@drawable/row"
+            android:orientation="horizontal" android:padding="12dp" android:clickable="true" android:focusable="true" android:filterTouchesWhenObscured="true">
+            <ImageView android:layout_width="42dp" android:layout_height="42dp" android:padding="10dp"
+                android:src="@drawable/ic_restart" android:background="@drawable/bg_sky" android:importantForAccessibility="no"/>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:layout_marginEnd="4dp" android:orientation="vertical">
+                <TextView style="@style/Copy.Title" android:textSize="16sp" android:text="@string/restart"/>
+                <TextView style="@style/Copy" android:id="@+id/restart_note" android:textSize="12sp" android:text="@string/restart_note"/>
+            </LinearLayout>
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_next" android:importantForAccessibility="no"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/lock_button" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="70dp" android:layout_marginTop="9dp" android:gravity="center_vertical" android:background="@drawable/row"
+            android:orientation="horizontal" android:padding="12dp" android:clickable="true" android:focusable="true" android:filterTouchesWhenObscured="true">
+            <ImageView android:layout_width="42dp" android:layout_height="42dp" android:padding="10dp"
+                android:src="@drawable/ic_lock" android:background="@drawable/bg_mint" android:importantForAccessibility="no"/>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:layout_marginEnd="4dp" android:orientation="vertical">
+                <TextView style="@style/Copy.Title" android:textSize="16sp" android:text="@string/lock"/>
+                <TextView style="@style/Copy" android:id="@+id/lock_note" android:textSize="12sp" android:text="@string/lock_note"/>
+            </LinearLayout>
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_next" android:importantForAccessibility="no"/>
+        </LinearLayout>
+        <Button style="@style/Action" android:id="@+id/settings_button" android:text="@string/settings" android:layout_marginTop="8dp" />
+        <Button style="@style/Action" android:id="@+id/disable_admin_button" android:text="@string/disable_admin" android:visibility="gone"/>
+        <TextView style="@style/Copy" android:id="@+id/build_variant" android:gravity="center" android:textSize="12sp" android:layout_marginTop="6dp"/>
     </LinearLayout>
 </ScrollView>

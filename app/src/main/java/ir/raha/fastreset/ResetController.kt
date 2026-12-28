@@ -96,6 +96,7 @@ internal class ResetController(private val policy: Policy, private val journal: 
     var view = Snapshot(Status.UNKNOWN)
         private set
     val armed get() = foreground && granted != null && granted == view && now() < deadline
+    val secondsLeft get() = if (armed) ((deadline - now() + 999L) / 1000).coerceAtLeast(0).toInt() else 0
     fun disarm() { granted = null }
     fun refresh(): Snapshot {
         view = try {

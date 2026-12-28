@@ -165,4 +165,107 @@ class ScreenTest {
         assertEquals(0,probe.count)
         assertEquals(0,probe.revokes)
     }
+
+    private fun tap(id: Int) {
+        screen.findViewById<View>(id).performClick()
+        idle()
+    }
+
+    @Test fun accountsReviewNeverInfersRemovalOrResets() {
+        start()
+        toggle().performClick()
+        choose(AlertDialog.BUTTON_POSITIVE)
+        tap(R.id.accounts_button)
+        assertFalse(toggle().isChecked)
+        choose(AlertDialog.BUTTON_POSITIVE)
+        assertEquals(android.provider.Settings.ACTION_SYNC_SETTINGS,shadowOf(screen).nextStartedActivity.action)
+        harness.pause().resume()
+        idle()
+        choose(AlertDialog.BUTTON_POSITIVE)
+        assertFalse(toggle().isChecked)
+        assertNull(probe.pending)
+        assertEquals(0,probe.count)
+    }
+
+    @Test fun disabledPowerServiceRequiresOptIn() {
+        start()
+        assertFalse(PowerMenuService.available())
+        tap(R.id.power_button)
+        choose(AlertDialog.BUTTON_NEGATIVE)
+        assertNull(shadowOf(screen).nextStartedActivity)
+        tap(R.id.restart_button)
+        choose(AlertDialog.BUTTON_POSITIVE)
+        assertEquals(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS,shadowOf(screen).nextStartedActivity.action)
+        assertEquals(0,probe.count)
+    }
+
+    @Test fun lockPolicyIsSeparateFromResetPolicy() {
+        start()
+        val lock = DeviceTools(screen).enrollLock()
+        val reset = screen.enrollment()
+        val key = android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN
+        assertNotEquals(lock.getParcelableExtra(key, android.content.ComponentName::class.java),reset.getParcelableExtra(key, android.content.ComponentName::class.java))
+        assertEquals(android.content.ComponentName(screen,LockReceiver::class.java),lock.getParcelableExtra(key, android.content.ComponentName::class.java))
+        tap(R.id.lock_button)
+        choose(AlertDialog.BUTTON_NEGATIVE)
+        assertEquals(0,probe.count)
+        assertEquals(0,probe.revokes)
+    }
+
+    @Test fun managedRestartRequiresFreshRole() {
+        probe.state=Snapshot(Status.OWNER,true,true)
+        start()
+        tap(R.id.restart_button)
+        probe.state=Snapshot(Status.NEEDS_ADMIN)
+        choose(AlertDialog.BUTTON_POSITIVE)
+        assertTrue(dialog().isShowing)
+        assertNull(shadowOf(screen).nextStartedActivity)
+        assertEquals(0,probe.count)
+        assertEquals(View.GONE,screen.findViewById<View>(R.id.options).visibility)
+    }
+
+    @Test fun enteringSettingsCancelsOneTapAndShowsLanguage() {
+        start()
+        toggle().performClick()
+        choose(AlertDialog.BUTTON_POSITIVE)
+        tap(R.id.options_button)
+        assertFalse(toggle().isChecked)
+        assertEquals(screen.getString(R.string.language),dialog().listView.adapter.getItem(0).toString())
+        assertEquals(0,probe.count)
+    }
+
+    @Test fun manualPersianAndDark() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        app.local().edit().putString("language","fa").putString("appearance","dark").commit()
+        start()
+        assertEquals("ریست کارخانه‌ای",primary().text.toString())
+        assertEquals(View.LAYOUT_DIRECTION_RTL,screen.resources.configuration.layoutDirection)
+        assertEquals(0x20,screen.resources.configuration.uiMode and 0x30)
+        assertEquals("قفل فوری",screen.getString(R.string.lock))
+        assertTrue(screen.findViewById<TextView>(R.id.build_variant).text.contains("۱.۲.۰"))
+    }
+
+    @Test @Config(qualifiers="fa-rIR-ldrtl-night") fun manualEnglishAndLight() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        app.local().edit().putString("language","en").putString("appearance","light").commit()
+        start()
+        assertEquals("Factory reset",primary().text.toString())
+        assertEquals(View.LAYOUT_DIRECTION_LTR,screen.resources.configuration.layoutDirection)
+        assertEquals(0x10,screen.resources.configuration.uiMode and 0x30)
+    }
+
+    @Test fun timerAndRoundCorners() {
+        start()
+        toggle().performClick()
+        choose(AlertDialog.BUTTON_POSITIVE)
+        shadowOf(Looper.getMainLooper()).idleFor(2,TimeUnit.SECONDS)
+        assertTrue(screen.findViewById<TextView>(R.id.consent_info).text.contains("58"))
+        val button=primary()
+        assertTrue(button.width > 0)
+        assertEquals(button.width,button.height)
+        val down=android.view.MotionEvent.obtain(0,0,android.view.MotionEvent.ACTION_DOWN,1f,1f,0)
+        assertFalse(button.dispatchTouchEvent(down))
+        down.recycle()
+        assertEquals(0,probe.count)
+    }
 }

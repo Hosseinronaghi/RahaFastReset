@@ -1,9 +1,12 @@
-# Raha Fast Reset 1.1.0
+# Raha Fast Reset 1.2.0
 
-نسخهٔ انتشار با امضای ثابت. برای ارزیابی اولیه فقط از دستگاه آزمایشی خالی استفاده کنید. تک‌لمسی پس از رضایت صریح برای ۶۰ ثانیه معتبر است. درخواست پاک‌سازی در این حالت بدون تأیید دوباره ارسال می‌شود. برای آزمایش رابط، این گزینه را فعال نکنید.
+نسخهٔ ۱.۲.۰ روی نسخهٔ رسمی ۱.۱.۰ نصب می‌شود. رابط جدید شامل دکمهٔ قرمز گرد، چهار ابزار، انتخاب فارسی و انگلیسی و حالت روشن و تیره است.
 
-- Single optimized, signed APK. The previous debug certificate is incompatible.
-- Scoped one-tap consent, role checks, protected confirmation controls, duplicate request lock and asynchronous administrator removal.
-- Persian and English UI, night mode, adaptive text height and Vazirmatn on Android 8+.
-- No network permission. No guarantees of reset support on any specific model. Device reset is irreversible.
-- Physical-device reset and vendor-specific compatibility remain unverified. See QA.md before wider use.
+**هشدار** پس از فعال‌سازی تک‌لمسی، لمس دکمهٔ قرمز تا ۶۰ ثانیه بدون تأیید دوباره درخواست پاک‌سازی برگشت‌ناپذیر می‌فرستد. ابتدا پشتیبان بگیرید. حذف حساب گوگل و انتخاب خاموشی در اندروید با کاربر است.
+
+- Update over the signed 1.1.0 APK. One universal package, version code 4.
+- Circular reset button with explicit one-tap consent and countdown. Permanent data loss is possible.
+- Manual account review in Android settings. Returning cannot initiate reset.
+- Optional accessibility shortcut opens the power menu without reading screen contents or automating clicks. Direct reboot requires managed owner privileges and confirmation.
+- Instant lock uses a separate administrator with only the force-lock policy.
+- Physical factory reset and vendor-specific behavior have not been verified. Test only on an empty spare device.

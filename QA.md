@@ -1,53 +1,29 @@
-# Raha Fast Reset 1.1.0 · Verification
+# Raha Fast Reset 1.2.0 · Verification
 
-Package ir.raha.fastreset. Version code 3. Min API 21, target API 33, compile API 36. Based on f8d88927fd34a1356591299eab6182b70e81784e.
+Package ir.raha.fastreset, version code 4, min API 21, target 33, compile 36. Based on 44dff6c0e0e771fda9ad3fb73d38890937e374dc.
 
 ## Automated checks
 
-- All 55 Persian and English string keys and format placeholders matched. XML parsed and privacy checks passed.
-- The role matrix includes 1,632 combinations of SDK 21–37, target 32/33/34/36, system-user status (yes/no/unknown), admin, owner and restriction flags. These combinations test the decision function, not 1,632 physical devices.
-- Controller tests cover the consent window, denial, stale access, removal, repeat presses, missing services, failed persistence and recovery after a process restart.
-- UI tests use Robolectric on API 35 with a fake policy service. They exercise consent, cancellation, one tap, paused and changed roles, duplicate protection, Persian blocked state and pending removal. No reset call reaches Android in these tests.
-- R8 and resource shrinking enabled. The single APK contains one classes.dex, the Persian and English resources, the original Vazirmatn font and its OFL license. The final manifest has no internet permission or debuggable flag. Backup is disabled. The administrator receiver requires BIND_DEVICE_ADMIN.
-- Signing certificate SHA-256 is checked against signing-cert.sha256. Android signature schemes v1, v2 and v3 and ZIP alignment verified. This certificate is different from the former CI debug certificate. A new release key cannot directly update the old debug build.
+Run `python3 tools/verify_source.py` and `bash gradlew testDebugUnitTest lintRelease assembleRelease`. The source checker validates XML, 90 Persian and English string pairs and formatting placeholders, separate administrator policies, and the power-menu service capabilities.
 
-## Remaining validation
+Controller tests cover 1,632 logical combinations of API, target, current user, administrator, device owner and restrictions. Other tests cover stale consent, denial, uncertain results, duplicate touches, permission removal, process death and journal failure. The combinations describe simulated policy inputs, not devices.
 
-Factory reset was deliberately not performed. No claim of successful real erasure, reset timing, Google Play eligibility, or universal manufacturer compatibility. Check a spare empty device separately with its owner’s permission. Recheck One UI, manufacturer restrictions, work profiles, other users, font scaling, TalkBack, rotation, and Android versions 5–17. Compare startup percentiles and memory on identical physical hardware before making performance claims. Do not use a primary phone for an erasure test.
+Robolectric API 35 uses a test policy and never invokes real erasure. In addition to the 1.1.0 scenarios, the screen suite covers manual Persian and English selection, dark and light appearance, corner touches, visible countdown, settings cancellation, account settings return, power menu opt-in, separate lock policy and stale owner status during restart.
 
-## Release checks
+The signing script compares the signing certificate with signing-cert.sha256 and checks package, alignment and production flags. The Actions workflow must pass the following tests before creating the release.
 
-Before each update, increment versionCode, sign with the same protected key and check the release fingerprint, digest, APK manifest and in-place upgrade. Publish no private key or password.
+1. Check hashes of the previous and current signed APKs. Install 1.1.0 on isolated Android 9 and Android 15 emulators, install 1.2.0 in place, check version code and unchanged first installation time.
+2. Launch, inspect UI without enrollment, reinstall and launch again. Save startup times and screenshots.
+3. Switch the interface from English to Persian and select the dark theme. Confirm the translated setup control appears and one-tap is unavailable without enrollment.
+4. Run Gradle verification independently. Check the signed artifact against the pinned certificate and version and publish that exact file.
 
-## 2026-12-25 local test record
+## Remaining manual checks
 
-Gradle assembleRelease, testDebugUnitTest and lintRelease succeeded. There were 21 passed tests, 0 skipped and 0 failed. Lint reported 0 errors and 9 warnings. The target is intentional for the documented administrator route. Cleartext configuration is not applicable before API 23 and the APK requests no internet permission. There are six resource and rendering warnings (one redundant background, three unused resources and two redundant XML namespaces). The remaining touch accessibility warning is on the overlay filter. Ordinary touches are passed to the button's click listener. TalkBack on physical devices is not yet verified.
+- On a physically isolated, empty test device with permission, check the manufacturer-specific enrollment flow and the actual result of a reset separately. No destructive operation is exercised in CI.
+- Test on One UI, check the optional accessibility service and Android restricted settings, secure screen lock, biometric behavior after lock, and reboot on a provisioned owner device. No automated test switches off, restarts or locks physical hardware.
+- Verify account settings on the target device. Account names, removal and device protection state are never read. Returning from Settings never submits reset.
+- Check maximum text scaling, rotation and TalkBack on real devices. The targeted SDK retains legacy administrator compatibility for GitHub distribution. Play Store eligibility and OEM support are not claimed.
 
-APK size 128909 bytes. SHA-256 fb03c8759253eb0fd4760aa2826dda9532fc4c637c7ae85d28a34d026df4c79b.
+## Local verification
 
-### ir.raha.fastreset.ControllerTest
-
-- PASS oneTapAndBurst
-- PASS permissionDeniedClearsConsent
-- PASS allNonReadyBlocked
-- PASS defaultsToConfirm
-- PASS matrix
-- PASS timerAndPause
-- PASS unknownOutcomeNeverRetries
-- PASS readOrWriteFailureIsSafe
-- PASS removalRemainsLocked
-- PASS noOwnerRemoval
-- PASS lostRoleAndRevision
-
-### ir.raha.fastreset.ScreenTest
-
-- PASS disablingOneTapRestoresConfirmation
-- PASS changedAccessBeforeConfirmation
-- PASS previousConsentIsDiscarded
-- PASS persianBlocked
-- PASS managedOwnerCannotBeRemovedAndNoAutoRequests
-- PASS roleCallbackDisarms
-- PASS oneTapTimesOutAndDoesNotSurvivePause
-- PASS pendingRemovalAndCallback
-- PASS regularCancelAndConfirm
-- PASS oneTapRequiresConsentAndLocksAfterOne
+Gradle release packaging and tests passed on JDK 21. 11 controller and 18 UI tests passed, none skipped. Lint found zero errors and five warnings about the target SDK, the cleartext flag on API 21–22, two tool updates, and the overlay touch filter. Normal touches go through the dialog button click listener. The APK has no internet permission. APK signature schemes v1, v2 and v3, the certificate pin and ZIP alignment were verified. The verifier also notes that two build metadata entries in META-INF are outside the legacy JAR signature.

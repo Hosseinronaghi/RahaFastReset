@@ -2,7 +2,9 @@ package ir.raha.fastreset
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
+import android.view.HapticFeedbackConstants
 import android.content.SharedPreferences
 import android.graphics.Typeface
 import android.os.Build
@@ -30,7 +32,30 @@ class MainActivity : Activity() {
     private var polls = 0
     private var lastWarning = -3000L
     private var lastSubmit = -1000L
-    private val expire = Runnable { controller.disarm(); render() }
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!controller.foreground) return
+            if (!controller.armed) {
+                controller.disarm()
+                render()
+                return
+            }
+            findViewById<TextView>(R.id.consent_info).text =
+                digits(getString(R.string.countdown, controller.secondsLeft))
+            handler.postDelayed(this, 1000)
+        }
+    }
+    private val tools by lazy { DeviceTools(this) }
+    private var reviewing = false
+    private fun dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.presentation())
+
+    @Suppress("DEPRECATION")
+    private fun digits(value: String) = if (resources.configuration.locale.language == "fa")
+        value.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+    else value
+
     private val poll = Runnable { if (controller.foreground) update() }
     private val onRoleChange = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "revision" && controller.foreground) {
@@ -49,12 +74,53 @@ class MainActivity : Activity() {
         toggle = findViewById(R.id.one_tap)
         disable = findViewById(R.id.disable_admin_button)
         val build = getString(R.string.build_info, BuildConfig.VERSION_NAME, Build.VERSION.RELEASE)
-        findViewById<TextView>(R.id.build_variant).text =
-            if (java.text.DecimalFormatSymbols.getInstance().zeroDigit == '۰')
-                build.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
-            else build
+        findViewById<TextView>(R.id.build_variant).text = digits(build)
+        val body = findViewById<View>(R.id.content)
+        body.layoutDirection = resources.configuration.layoutDirection
+        if (resources.configuration.screenWidthDp > 560) body.layoutParams.width = dp(560)
         if (Build.VERSION.SDK_INT >= 26) applyFont(window.decorView, resources.getFont(R.font.vazirmatn))
-        primary.setOnClickListener { if (interactive()) handlePrimary() }
+        reviewing = savedInstanceState?.getBoolean("reviewing") == true
+        primary.setOnClickListener {
+            if (interactive()) {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                handlePrimary()
+            }
+        }
+        bind(R.id.options_button) { settings() }
+        bind(R.id.accounts_button) {
+            ask(R.string.accounts, R.string.accounts_guide, R.string.accounts_open) {
+                reviewing = true
+                try { startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)) }
+                catch (_: RuntimeException) {
+                    reviewing = false
+                    open(Intent(Settings.ACTION_SETTINGS), R.string.settings_error)
+                }
+            }
+        }
+        bind(R.id.power_button) { power() }
+        bind(R.id.restart_button) {
+            val expected = controller.refresh()
+            if (direct(expected)) {
+                ask(R.string.restart, R.string.restart_confirm, R.string.restart) {
+                    if (controller.refresh() != expected) error(R.string.changed)
+                    else safely { tools.reboot() }
+                    render()
+                }
+            } else power()
+        }
+        bind(R.id.lock_button) {
+            safely {
+                when {
+                    !tools.secure() -> ask(R.string.lock, R.string.lock_secure, R.string.settings) {
+                        open(Intent(Settings.ACTION_SECURITY_SETTINGS), R.string.settings_error)
+                    }
+                    !tools.canLock() -> ask(R.string.lock, R.string.lock_prompt, R.string.lock_allow) {
+                        open(tools.enrollLock(), R.string.access_error)
+                    }
+                    else -> tools.lock()
+                }
+            }
+        }
         toggle.setOnCheckedChangeListener { _, enabling ->
             if (syncingToggle) return@setOnCheckedChangeListener
             controller.disarm()
@@ -63,8 +129,6 @@ class MainActivity : Activity() {
                 val expected = controller.view
                 ask(R.string.one_tap_title, R.string.one_tap_message, R.string.enable_one_tap) {
                     if (!controller.enable(expected)) error(R.string.changed)
-                    handler.removeCallbacks(expire)
-                    handler.postDelayed(expire, 60_000)
                     render()
                 }
             }
@@ -82,9 +146,97 @@ class MainActivity : Activity() {
                 if (outcome != Result.REMOVING) error(R.string.remove_error)
             }
         }
-        findViewById<Button>(R.id.settings_button).setOnClickListener {
+        bind(R.id.settings_button) {
             if (interactive()) open(Intent(Settings.ACTION_SETTINGS), R.string.settings_error)
         }
+    }
+
+    private fun direct(snapshot: Snapshot) = Build.VERSION.SDK_INT >= 24 &&
+        snapshot.status == Status.OWNER && snapshot.owner && snapshot.admin
+
+    private fun safely(action: () -> Unit) {
+        try { action() } catch (_: RuntimeException) { error(R.string.denied) }
+    }
+
+    private fun bind(id: Int, action: () -> Unit) {
+        findViewById<View>(id).setOnClickListener {
+            if (interactive()) {
+                controller.disarm()
+                render()
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                it.animate().scaleX(.98f).scaleY(.98f).setDuration(65).withEndAction {
+                    it.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
+                }.start()
+                action()
+            }
+        }
+    }
+
+    private fun power() {
+        if (PowerMenuService.available()) {
+            safely { if (!PowerMenuService.showMenu()) error(R.string.check_power) }
+        } else ask(R.string.power, R.string.power_enable, R.string.access) {
+            open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), R.string.settings_error)
+        }
+    }
+
+    private fun settings() {
+        val entries = mutableListOf(R.string.language, R.string.theme, R.string.warning_title, R.string.power_disable)
+        if (tools.canLock()) entries.add(R.string.lock_remove)
+        listDialog(R.string.app_options, entries.map { getString(it) }) { pos ->
+            when(entries[pos]) {
+                R.string.language -> preference("language", R.string.language, listOf("", "fa", "en"),
+                    listOf(getString(R.string.auto_language), "فارسی", "English"))
+                R.string.theme -> preference("appearance", R.string.theme, listOf("", "light", "dark"),
+                    listOf(getString(R.string.theme_auto),getString(R.string.theme_light),getString(R.string.theme_dark)))
+                R.string.warning_title -> ask(R.string.warning_title,R.string.safety_notice,R.string.ok,null)
+                R.string.power_disable -> open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), R.string.settings_error)
+                R.string.lock_remove -> ask(R.string.lock_remove,R.string.lock_remove_info,R.string.lock_remove) {
+                    safely { tools.removeLock() }
+                    handler.postDelayed(poll, 600)
+                }
+            }
+        }
+    }
+
+    private fun preference(key: String, title: Int, values: List<String>, labels: List<String>) {
+        val selected = values.indexOf(local().getString(key, ""))
+        listDialog(title, labels, selected) { pos ->
+            if (selected != pos) {
+                local().edit().putString(key, values[pos]).apply()
+                recreate()
+            }
+        }
+    }
+
+    private fun listDialog(title: Int, labels: List<String>, selected: Int = -1, choose: (Int) -> Unit) {
+        if (!interactive()) return
+        val builder = AlertDialog.Builder(this).setTitle(title).setNegativeButton(R.string.close,null)
+        val click = android.content.DialogInterface.OnClickListener { box, index ->
+            if (dialog === box && controller.foreground && !isFinishing) {
+                dialog = null
+                box.dismiss()
+                choose(index)
+            }
+        }
+        if (selected >= 0) builder.setSingleChoiceItems(labels.toTypedArray(),selected,click)
+        else builder.setItems(labels.toTypedArray(),click)
+        showBox(builder.create())
+    }
+
+    private fun showBox(box: AlertDialog) {
+        dialog = box
+        box.setOnDismissListener { if (dialog === box) dialog = null }
+        box.show()
+        box.window?.decorView?.let {
+            it.layoutDirection = resources.configuration.layoutDirection
+            if (Build.VERSION.SDK_INT >= 26) applyFont(it, resources.getFont(R.font.vazirmatn))
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("reviewing", reviewing)
+        super.onSaveInstanceState(outState)
     }
 
     private fun applyFont(v: View, font: Typeface) {
@@ -98,6 +250,10 @@ class MainActivity : Activity() {
         local().registerOnSharedPreferenceChangeListener(onRoleChange)
         polls = 0
         update()
+        if (reviewing) {
+            reviewing = false
+            ask(R.string.accounts_return, R.string.accounts_result, R.string.ok, null)
+        }
     }
 
     override fun onPause() {
@@ -174,7 +330,6 @@ class MainActivity : Activity() {
             Status.REMOVING -> R.string.removing to R.string.removing_info
         }
         findViewById<TextView>(R.id.status).setText(title)
-        findViewById<TextView>(R.id.description).setText(info)
         val armed = controller.armed
         val label = when {
             armed -> R.string.armed
@@ -185,13 +340,23 @@ class MainActivity : Activity() {
         }
         primary.visibility = if (label == null) View.GONE else View.VISIBLE
         primary.isEnabled = label != null && controller.foreground
-        primary.setBackgroundResource(if (ready) R.drawable.danger else R.drawable.normal)
+        findViewById<View>(R.id.orbit).visibility = primary.visibility
+        findViewById<TextView>(R.id.restart_note).setText(if (direct(state)) R.string.restart_direct else R.string.restart_note)
+        if (!armed) findViewById<TextView>(R.id.lock_note).setText(if (tools.canLock()) R.string.lock_note else R.string.lock_setup)
         if (label != null) primary.setText(label)
         syncingToggle = true
         toggle.isChecked = armed
         syncingToggle = false
         findViewById<View>(R.id.options).visibility = if (ready) View.VISIBLE else View.GONE
-        findViewById<TextView>(R.id.consent_info).setText(if (armed) R.string.armed_info else R.string.one_tap_info)
+        handler.removeCallbacks(tick)
+        findViewById<TextView>(R.id.consent_info).text = if (armed)
+            digits(getString(R.string.countdown, controller.secondsLeft)) else getString(R.string.one_tap_info)
+        if (armed) handler.postDelayed(tick, 1000)
+        findViewById<TextView>(R.id.description).apply {
+            setText(if (armed) R.string.armed_info else info)
+            @Suppress("DEPRECATION")
+            setTextColor(resources.getColor(if (armed) R.color.warn else R.color.muted))
+        }
         disable.visibility = if (state.admin && !state.owner && state.status != Status.REMOVING)
             View.VISIBLE else View.GONE
     }
@@ -240,9 +405,7 @@ class MainActivity : Activity() {
             .setPositiveButton(positive, null).apply {
                 if (action != null) setNegativeButton(R.string.cancel, null)
             }.create()
-        dialog = box
-        box.setOnDismissListener { if (dialog === box) dialog = null }
-        box.show()
+        showBox(box)
         box.getButton(AlertDialog.BUTTON_POSITIVE).apply {
             filterTouchesWhenObscured = true
             setOnTouchListener { _, event -> covered(event) }

@@ -42,9 +42,11 @@ jobs:
             app/build/reports/
             app/build/test-results/
             badging.txt
+  upgrade:
+    uses: ./.github/workflows/smoke.yml
   publish:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release 1.1.0]')
-    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release 1.2.0]')
+    needs: [verify, upgrade]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -62,17 +64,17 @@ jobs:
         run: |
           set -euo pipefail
           cd distribution
-          apk=RahaFastReset-1.1.0.apk
+          apk=RahaFastReset-1.2.0.apk
           sha256sum -c "$apk.sha256"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/zipalign" -c -p 4 "$apk"
           "$tools/apksigner" verify --verbose --print-certs "$apk" > cert.txt
           test "$(awk '/Signer #1 certificate SHA-256 digest:/{print $NF}' cert.txt)" = "$(cat ../signing-cert.sha256)"
           "$tools/aapt" dump badging "$apk" > badging.txt
-          grep "^package: name='ir.raha.fastreset' versionCode='3' versionName='1.1.0'" badging.txt
+          grep "^package: name='ir.raha.fastreset' versionCode='4' versionName='1.2.0'" badging.txt
           if grep -Eq 'application-debuggable|android.permission.INTERNET' badging.txt; then exit 1; fi
-      - name: Publish verified 1.1.0
+      - name: Publish verified 1.2.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.1.0 distribution/RahaFastReset-1.1.0.apk distribution/RahaFastReset-1.1.0.apk.sha256 --target "$GITHUB_SHA" --title "Raha Fast Reset 1.1.0" --notes-file RELEASE.md
+          gh release create v1.2.0 distribution/RahaFastReset-1.2.0.apk distribution/RahaFastReset-1.2.0.apk.sha256 --target "$GITHUB_SHA" --title "Raha Fast Reset 1.2.0" --notes-file RELEASE.md
